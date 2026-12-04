@@ -4,38 +4,46 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Movie Review System</title>
-  <style>
-    body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; }
-    header { background: #222; color: white; padding: 16px 24px; }
-    main { max-width: 1000px; margin: 20px auto; padding: 0 16px; }
-    .controls { display: flex; gap: 12px; margin-bottom: 16px; }
-    .controls input { flex: 1; }
-    .controls input, .controls select {
-      padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px;
-    }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-    .card { background: white; border-radius: 8px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
-    .card h3 { margin: 0 0 8px; }
-    .meta { color: #666; font-size: 14px; }
-    .rating { color: #d98e04; font-weight: bold; }
-  </style>
+  <link rel="stylesheet" href="CSS/style.css">
 </head>
 <body>
-  <header><h1>Movie Review System</h1></header>
+  <div id="navbar"></div>
 
   <main>
+    <div class="hero">
+      <h2>Discover great movies 🎬</h2>
+      <p>Search, read honest reviews and share your own ratings.</p>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
     <div class="controls">
       <input type="text" id="search" placeholder="Search by movie title...">
       <select id="genre">
         <option value="">All genres</option>
+      </select>
+      <select id="sort">
+        <option value="title">Sort: A to Z</option>
+        <option value="rating">Sort: Top rated</option>
+        <option value="year">Sort: Newest first</option>
+        <option value="reviews">Sort: Most reviewed</option>
       </select>
     </div>
 
     <div id="movies" class="grid"></div>
   </main>
 
+  <script src="JS/common.js"></script>
   <script>
-    const API = 'http://localhost:3000/api';
+    async function loadStats() {
+      const s = await (await fetch(`${API}/stats`)).json();
+      document.getElementById('stats').innerHTML = `
+        <div class="stat"><b>${s.movies}</b>Movies</div>
+        <div class="stat"><b>${s.reviews}</b>Reviews</div>
+        <div class="stat"><b>${s.members}</b>Members</div>
+        <div class="stat"><b>${s.actors}</b>Actors</div>`;
+    }
+
     async function loadGenres() {
       const response = await fetch(`${API}/genres`);
       const genres = await response.json();
@@ -45,16 +53,32 @@
         select.innerHTML += `<option value="${g.genre_name}">${g.genre_name}</option>`;
       });
     }
+
+    function sortMovies(movies, how) {
+      const list = [...movies];
+      if (how === 'rating') {
+        list.sort((a, b) => Number(b.avg_rating || 0) - Number(a.avg_rating || 0));
+      } else if (how === 'year') {
+        list.sort((a, b) => b.release_year - a.release_year);
+      } else if (how === 'reviews') {
+        list.sort((a, b) => b.total_reviews - a.total_reviews);
+      } else {
+        list.sort((a, b) => a.title.localeCompare(b.title));
+      }
+      return list;
+    }
+
     async function loadMovies() {
       const search = document.getElementById('search').value;
       const genre = document.getElementById('genre').value;
+      const how = document.getElementById('sort').value;
 
       const params = new URLSearchParams();
       if (search) params.append('search', search);
       if (genre) params.append('genre', genre);
 
       const response = await fetch(`${API}/movies?${params}`);
-      const movies = await response.json();
+      const movies = sortMovies(await response.json(), how);
 
       const container = document.getElementById('movies');
       container.innerHTML = '';
@@ -65,27 +89,37 @@
       }
 
       movies.forEach(movie => {
-        const rating = movie.avg_rating
-          ? '⭐ ' + Number(movie.avg_rating).toFixed(1)
-          : 'No ratings yet';
+        const hue = (movie.movie_id * 67) % 360;
+        const chips = (movie.genres || '').split(', ').filter(Boolean)
+          .map(g => `<span class="chip">${g}</span>`).join('');
+        const badge = movie.avg_rating
+          ? `<span class="badge">⭐ ${Number(movie.avg_rating).toFixed(1)}</span>`
+          : `<span class="badge none">No ratings</span>`;
+        const count = movie.total_reviews;
 
         container.innerHTML += `
           <div class="card">
-            <h3>${movie.title} (${movie.release_year})</h3>
-            <p class="meta">
-              Director: ${movie.director}<br>
-              Genre: ${movie.genres}<br>
-              ${movie.duration_min} min
-            </p>
-            <p>${movie.description}</p>
-            <p class="rating">${rating} (${movie.total_reviews} ${movie.total_reviews === 1 ? 'review' : 'reviews'})</p>
+            <div class="poster" style="background: linear-gradient(135deg, hsl(${hue},70%,45%), hsl(${hue + 50},70%,35%));">
+              <span>${movie.title.charAt(0)}</span>
+              <img src="ASSETS/${movie.poster_url}" alt="" onerror="this.remove()">
+            </div>
+            <div class="card-body">
+              <h3><a href="movie.html?id=${movie.movie_id}">${movie.title}</a></h3>
+              <p class="meta">${movie.release_year} • ${movie.duration_min} min • ${movie.director}</p>
+              <div class="chips">${chips}</div>
+              <p class="desc">${movie.description}</p>
+              ${badge} <span class="meta">${count} ${count === 1 ? 'review' : 'reviews'}</span>
+            </div>
           </div>`;
       });
     }
 
     document.getElementById('search').addEventListener('input', loadMovies);
     document.getElementById('genre').addEventListener('change', loadMovies);
+    document.getElementById('sort').addEventListener('change', loadMovies);
 
+    renderNavbar();
+    loadStats();
     loadGenres();
     loadMovies();
   </script>

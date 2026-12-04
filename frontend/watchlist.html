@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Watchlist - Movie Review System</title>
+  <link rel="stylesheet" href="CSS/style.css">
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main>
+    <section class="box">
+      <h2>My Watchlist</h2>
+      <div id="list" class="grid"></div>
+    </section>
+  </main>
+
+  <script src="JS/common.js"></script>
+  <script>
+    const user = getUser();
+
+    async function load() {
+      const list = document.getElementById('list');
+
+      if (!user) {
+        list.innerHTML = '<p>Please <a href="login.html">login</a> to see your watchlist.</p>';
+        return;
+      }
+
+      const response = await fetch(`${API}/watchlist/${user.user_id}`);
+      const movies = await response.json();
+
+      if (movies.length === 0) {
+        list.innerHTML = '<p>Your watchlist is empty. Browse movies and add some!</p>';
+        return;
+      }
+
+      list.innerHTML = movies.map(m => `
+        <div class="card">
+          <div class="card-body">
+            <h3><a href="movie.html?id=${m.movie_id}">${esc(m.title)}</a></h3>
+            <p class="meta">${m.release_year} • ${m.duration_min} min • ${esc(m.director)}</p>
+            ${m.avg_rating
+              ? `<span class="badge">⭐ ${Number(m.avg_rating).toFixed(1)}</span>`
+              : '<span class="badge none">No ratings</span>'}
+            <p><button onclick="removeMovie(${m.movie_id})">Remove</button></p>
+          </div>
+        </div>`).join('');
+    }
+
+    async function removeMovie(id) {
+      await fetch(`${API}/watchlist/${user.user_id}/${id}`, { method: 'DELETE' });
+      load();
+    }
+
+    renderNavbar();
+    load();
+  </script>
+</body>
+</html>

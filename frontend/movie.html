@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Movie Details - Movie Review System</title>
+  <link rel="stylesheet" href="CSS/style.css">
+  <style>
+    .box { margin-bottom: 20px; }
+    .rating { color: #d98e04; font-weight: bold; }
+    .review { border-bottom: 1px solid #eee; padding: 12px 0; }
+    .review:last-child { border-bottom: none; }
+    .actions { margin-top: 8px; }
+    .actions button, #review-form button { margin-right: 8px; }
+    .cast-chip { font-size: 14px; padding: 6px 14px; }
+    .like-btn { background: #ede9fe; color: var(--primary); padding: 4px 12px; font-size: 13px; margin-right: 8px; }
+    .like-btn.liked { background: var(--primary); color: white; }
+    .like-btn:disabled { opacity: 0.6; cursor: default; }
+    #watch-area { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main>
+    <p><a href="index.html">← Back to movies</a></p>
+
+    <section class="box" id="movie-info"><p>Loading...</p></section>
+
+    <section class="box">
+      <h3>Cast</h3>
+      <div id="cast"></div>
+    </section>
+
+    <section class="box" id="form-area"></section>
+
+    <section class="box">
+      <h3>Reviews</h3>
+      <div id="reviews"></div>
+    </section>
+  </main>
+
+  <script src="JS/common.js"></script>
+  <script>
+    const movieId = new URLSearchParams(window.location.search).get('id');
+    const user = getUser();
+    let myReview = null;
+    let editing = false;
+    let inWatchlist = false;
+
+    // ---------- movie-র তথ্য ----------
+    async function loadMovie() {
+      const response = await fetch(`${API}/movies/${movieId}`);
+      const box = document.getElementById('movie-info');
+
+      if (!response.ok) {
+        box.innerHTML = '<p>Movie not found.</p>';
+        return;
+      }
+      const m = await response.json();
+      const rating = m.avg_rating
+        ? '⭐ ' + Number(m.avg_rating).toFixed(1) + ' / 10'
+        : 'No ratings yet';
+
+      box.innerHTML = `
+        <h2>${esc(m.title)} (${m.release_year})</h2>
+        <p class="meta">Director: ${esc(m.director)} | Genre: ${esc(m.genres)} | ${m.duration_min} min</p>
+        <p>${esc(m.description)}</p>
+        <p class="rating">${rating} (${m.total_reviews} ${m.total_reviews === 1 ? 'review' : 'reviews'})</p>
+        <div id="watch-area"></div>`;
+
+      loadWatchState();
+    }
+
+    // ---------- Watchlist ----------
+    async function loadWatchState() {
+      const area = document.getElementById('watch-area');
+      if (!user) {
+        area.innerHTML = '<a href="login.html">Login</a> to add this movie to your watchlist.';
+        return;
+      }
+      const response = await fetch(`${API}/watchlist/${user.user_id}/${movieId}`);
+      const data = await response.json();
+      inWatchlist = data.in_watchlist;
+
+      area.innerHTML = `<button onclick="toggleWatchlist()">
+        ${inWatchlist ? '✔ In your watchlist (click to remove)' : '＋ Add to watchlist'}
+      </button>`;
+    }
+
+    async function toggleWatchlist() {
+      if (inWatchlist) {
+        await fetch(`${API}/watchlist/${user.user_id}/${movieId}`, { method: 'DELETE' });
+      } else {
+        await fetch(`${API}/watchlist`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: user.user_id, movie_id: Number(movieId) })
+        });
+      }
+      loadWatchState();
+    }
+
+    // ---------- Cast ----------
+    async function loadCast() {
+      const response = await fetch(`${API}/movies/${movieId}/cast`);
+      const cast = await response.json();
+      const box = document.getElementById('cast');
+
+      if (cast.length === 0) {
+        box.innerHTML = '<p class="meta">Cast information is not added yet.</p>';
+        return;
+      }
+      box.innerHTML = cast.map(c => `
+        <span class="chip cast-chip">
+          <strong>${esc(c.name)}</strong>${c.character_name ? ' as ' + esc(c.character_name) : ''}
+        </span>`).join('');
+    }
+
+    // ---------- Review ----------
+    async function loadReviews() {
+      const userParam = user ? user.user_id : 0;
+      const reviews = await (await fetch(`${API}/reviews/movie/${movieId}`)).json();
+      const likes = await (await fetch(`${API}/reviews/movie/${movieId}/likes?user_id=${userParam}`)).json();
+
+      const likeMap = {};
+      likes.forEach(l => { likeMap[l.review_id] = l; });
+
+      myReview = user ? reviews.find(r => r.user_id === user.user_id) || null : null;
+
+      const list = document.getElementById('reviews');
+      list.innerHTML = '';
+
+      if (reviews.length === 0) {
+        list.innerHTML = '<p>No reviews yet. Be the first!</p>';
+      }
+
+      reviews.forEach(r => {
+        const mine = myReview && r.review_id === myReview.review_id;
+        const lk = likeMap[r.review_id] || { like_count: 0, liked_by_me: 0 };
+        const disabled = (!user || mine) ? 'disabled' : '';
+
+        list.innerHTML += `
+          <div class="review">
+            <strong>${esc(r.user_name)}</strong>
+            <span class="rating">⭐ ${r.rating}/10</span>
+            <p>${esc(r.comment)}</p>
+            <small>${new Date(r.review_date).toLocaleDateString()}</small>
+            <div class="actions">
+              <button class="like-btn ${lk.liked_by_me ? 'liked' : ''}" ${disabled}
+                      onclick="toggleLike(${r.review_id}, ${lk.liked_by_me ? 'true' : 'false'})">
+                👍 Helpful (${lk.like_count})
+              </button>
+              ${mine ? `
+                <button onclick="startEdit()">Edit</button>
+                <button onclick="deleteReview()">Delete</button>` : ''}
+            </div>
+          </div>`;
+      });
+
+      renderForm();
+    }
+
+    async function toggleLike(reviewId, liked) {
+      if (liked) {
+        await fetch(`${API}/likes/${user.user_id}/${reviewId}`, { method: 'DELETE' });
+      } else {
+        await fetch(`${API}/likes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: user.user_id, review_id: reviewId })
+        });
+      }
+      loadReviews();
+    }
+
+    function renderForm() {
+      const area = document.getElementById('form-area');
+
+      if (!user) {
+        area.innerHTML = '<p>Please <a href="login.html">login</a> to write a review.</p>';
+        return;
+      }
+      if (myReview && !editing) {
+        area.innerHTML = '<p>You have already reviewed this movie. You can edit or delete your review below.</p>';
+        return;
+      }
+
+      const rating = editing ? myReview.rating : 8;
+      const comment = editing ? (myReview.comment || '') : '';
+
+      let options = '';
+      for (let i = 10; i >= 1; i--) {
+        options += `<option value="${i}" ${i === rating ? 'selected' : ''}>${i}</option>`;
+      }
+
+      area.innerHTML = `
+        <h3>${editing ? 'Edit your review' : 'Write a review'}</h3>
+        <form id="review-form">
+          <label>Rating (1-10)</label>
+          <select id="rating">${options}</select>
+          <textarea id="comment" rows="3" placeholder="Write your review...">${esc(comment)}</textarea>
+          <button type="submit">${editing ? 'Update review' : 'Submit review'}</button>
+          ${editing ? '<button type="button" id="cancel-edit">Cancel</button>' : ''}
+        </form>
+        <p id="form-msg" class="msg"></p>`;
+
+      document.getElementById('review-form').addEventListener('submit', submitReview);
+      if (editing) {
+        document.getElementById('cancel-edit').addEventListener('click', () => {
+          editing = false;
+          renderForm();
+        });
+      }
+    }
+
+    async function submitReview(e) {
+      e.preventDefault();
+      const msg = document.getElementById('form-msg');
+      const rating = Number(document.getElementById('rating').value);
+      const comment = document.getElementById('comment').value.trim();
+
+      let response;
+      if (editing) {
+        response = await fetch(`${API}/reviews/${myReview.review_id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: user.user_id, rating, comment })
+        });
+      } else {
+        response = await fetch(`${API}/reviews`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: user.user_id, movie_id: Number(movieId), rating, comment })
+        });
+      }
+
+      const data = await response.json();
+      if (response.ok) {
+        editing = false;
+        await refreshAll();
+      } else {
+        msg.className = 'msg error';
+        msg.textContent = data.message;
+      }
+    }
+
+    function startEdit() {
+      editing = true;
+      renderForm();
+      document.getElementById('form-area').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function deleteReview() {
+      if (!confirm('Delete your review?')) return;
+      await fetch(`${API}/reviews/${myReview.review_id}?user_id=${user.user_id}`, { method: 'DELETE' });
+      await refreshAll();
+    }
+
+    async function refreshAll() {
+      await loadMovie();
+      await loadCast();
+      await loadReviews();
+    }
+
+    renderNavbar();
+    refreshAll();
+  </script>
+</body>
+</html>

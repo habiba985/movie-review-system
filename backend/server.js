@@ -12,6 +12,9 @@ app.use('/api/movies', require('./routes/movies'));
 app.use('/api/genres', require('./routes/genres'));
 app.use('/api/directors', require('./routes/directors'));
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/reviews', require('./routes/reviews'));
+app.use('/api', require('./routes/extras'));
+app.use('/api/stats', require('./routes/stats'));
 // app.use('/api', require('./routes/auth'));
 // app.use('/cid', require('./routes/cid'));
 

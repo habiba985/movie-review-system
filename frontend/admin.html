@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin - Movie Review System</title>
+  <link rel="stylesheet" href="CSS/style.css">
+  <style>
+    .box { margin-bottom: 24px; }
+    .box label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; }
+    .genre-list { margin-bottom: 12px; }
+    .genre-list label { display: inline-block; font-weight: normal; margin-right: 16px; }
+    .genre-list input { display: inline; width: auto; margin: 0 4px 0 0; padding: 0; border: none; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; font-size: 14px; vertical-align: top; }
+    th { background: #ede9fe; color: var(--primary-dark); }
+    .small { padding: 6px 12px; font-size: 14px; margin-right: 4px; }
+    .danger { background: #c0392b; }
+    .tag { padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+    .tag.visible { background: #d1fae5; color: #065f46; }
+    .tag.hidden { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <div id="navbar"></div>
+
+  <main id="admin-main">
+    <section class="box">
+      <h2 id="form-title">Add a new movie</h2>
+      <form id="movie-form">
+        <div class="form-grid">
+          <div><label>Title</label><input type="text" id="title" required></div>
+          <div><label>Release year</label><input type="number" id="year" min="1888" max="2100" required></div>
+          <div><label>Duration (minutes)</label><input type="number" id="duration" min="1" required></div>
+          <div><label>Director</label><select id="director" required></select></div>
+        </div>
+
+        <label>Genres</label>
+        <div class="genre-list" id="genre-list"></div>
+
+        <label>Description</label>
+        <textarea id="description" rows="3"></textarea>
+
+        <label>Poster file (optional, e.g. posters/inception.jpg)</label>
+        <input type="text" id="poster">
+
+        <button type="submit" id="save-btn">Add movie</button>
+        <button type="button" id="cancel-btn" style="display:none">Cancel edit</button>
+        <p id="form-msg" class="msg"></p>
+      </form>
+    </section>
+
+    <section class="box">
+      <h2>Movies</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>Title</th><th>Year</th><th>Director</th><th>Actions</th></tr></thead>
+          <tbody id="movie-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="box">
+      <h2>Reviews</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Movie</th><th>User</th><th>Rating</th><th>Comment</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="review-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="JS/common.js"></script>
+  <script>
+    const user = getUser();
+    let directors = [];
+    let genres = [];
+    let allMovies = [];
+    let editingId = null;
+
+    // admin হিসেবে পরিচয় পাঠানোর header
+    function authHeaders() {
+      return { 'Content-Type': 'application/json', 'x-user-id': user.user_id };
+    }
+
+    async function initAdmin() {
+      directors = await (await fetch(`${API}/directors`)).json();
+      genres = await (await fetch(`${API}/genres`)).json();
+
+      document.getElementById('director').innerHTML =
+        directors.map(d => `<option value="${d.director_id}">${esc(d.name)}</option>`).join('');
+
+      document.getElementById('genre-list').innerHTML =
+        genres.map(g => `
+          <label>
+            <input type="checkbox" value="${g.genre_id}" data-name="${esc(g.genre_name)}">
+            ${esc(g.genre_name)}
+          </label>`).join('');
+
+      document.getElementById('movie-form').addEventListener('submit', saveMovie);
+      document.getElementById('cancel-btn').addEventListener('click', resetForm);
+
+      loadMovies();
+      loadReviews();
+    }
+
+    // ---------- Movie ----------
+    async function loadMovies() {
+      allMovies = await (await fetch(`${API}/movies`)).json();
+
+      document.getElementById('movie-rows').innerHTML = allMovies.map(m => `
+        <tr>
+          <td>${m.movie_id}</td>
+          <td>${esc(m.title)}</td>
+          <td>${m.release_year}</td>
+          <td>${esc(m.director)}</td>
+          <td>
+            <button class="small" onclick="startEdit(${m.movie_id})">Edit</button>
+            <button class="small danger" onclick="deleteMovie(${m.movie_id})">Delete</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function resetForm() {
+      editingId = null;
+      document.getElementById('movie-form').reset();
+      document.getElementById('form-title').textContent = 'Add a new movie';
+      document.getElementById('save-btn').textContent = 'Add movie';
+      document.getElementById('cancel-btn').style.display = 'none';
+    }
+
+    function startEdit(id) {
+      const m = allMovies.find(x => x.movie_id === id);
+      editingId = id;
+
+      document.getElementById('form-title').textContent = 'Edit movie #' + id;
+      document.getElementById('title').value = m.title;
+      document.getElementById('year').value = m.release_year;
+      document.getElementById('duration').value = m.duration_min;
+      document.getElementById('description').value = m.description || '';
+      document.getElementById('poster').value = m.poster_url || '';
+
+      const dir = directors.find(d => d.name === m.director);
+      if (dir) document.getElementById('director').value = dir.director_id;
+
+      const names = (m.genres || '').split(', ');
+      document.querySelectorAll('#genre-list input').forEach(cb => {
+        cb.checked = names.includes(cb.dataset.name);
+      });
+
+      document.getElementById('save-btn').textContent = 'Update movie';
+      document.getElementById('cancel-btn').style.display = 'inline-block';
+      document.getElementById('form-msg').textContent = '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function saveMovie(e) {
+      e.preventDefault();
+      const msg = document.getElementById('form-msg');
+
+      const genreIds = [...document.querySelectorAll('#genre-list input:checked')]
+        .map(cb => Number(cb.value));
+
+      const body = {
+        title: document.getElementById('title').value.trim(),
+        release_year: Number(document.getElementById('year').value),
+        duration_min: Number(document.getElementById('duration').value),
+        description: document.getElementById('description').value.trim(),
+        poster_url: document.getElementById('poster').value.trim(),
+        director_id: Number(document.getElementById('director').value),
+        genre_ids: genreIds
+      };
+
+      const wasEditing = editingId !== null;
+      const url = wasEditing ? `${API}/movies/${editingId}` : `${API}/movies`;
+
+      const response = await fetch(url, {
+        method: wasEditing ? 'PUT' : 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(body)
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        resetForm();
+        msg.className = 'msg success';
+        msg.textContent = wasEditing ? 'Movie updated!' : 'Movie added!';
+        loadMovies();
+      } else {
+        msg.className = 'msg error';
+        msg.textContent = data.message;
+      }
+    }
+
+    async function deleteMovie(id) {
+      if (!confirm('Delete this movie? Its reviews and genre links will be deleted too.')) return;
+
+      const response = await fetch(`${API}/movies/${id}`, {
+        method: 'DELETE',
+        headers: authHeaders()
+      });
+      const data = await response.json();
+      if (!response.ok) alert(data.message);
+
+      loadMovies();
+      loadReviews();
+    }
+
+    // ---------- Review ----------
+    async function loadReviews() {
+      const response = await fetch(`${API}/reviews`, { headers: authHeaders() });
+      const reviews = await response.json();
+      const rows = document.getElementById('review-rows');
+
+      if (!response.ok) {
+        rows.innerHTML = `<tr><td colspan="7">${esc(reviews.message)}</td></tr>`;
+        return;
+      }
+
+      rows.innerHTML = reviews.map(r => `
+        <tr>
+          <td>${r.review_id}</td>
+          <td>${esc(r.title)}</td>
+          <td>${esc(r.user_name)}</td>
+          <td>⭐ ${r.rating}</td>
+          <td>${esc(r.comment)}</td>
+          <td><span class="tag ${r.status}">${r.status}</span></td>
+          <td>
+            ${r.status === 'visible'
+              ? `<button class="small danger" onclick="setStatus(${r.review_id}, 'hidden')">Hide</button>`
+              : `<button class="small" onclick="setStatus(${r.review_id}, 'visible')">Show</button>`}
+          </td>
+        </tr>`).join('');
+    }
+
+    async function setStatus(id, status) {
+      await fetch(`${API}/reviews/${id}/status`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({ status })
+      });
+      loadReviews();
+    }
+
+    // ---------- শুরু ----------
+    renderNavbar();
+
+    if (!user || user.role !== 'admin') {
+      document.getElementById('admin-main').innerHTML =
+        '<section class="box"><h2>Admins only</h2><p>Please <a href="login.html">login</a> as an admin to see this page.</p></section>';
+    } else {
+      initAdmin();
+    }
+  </script>
+</body>
+</html>
