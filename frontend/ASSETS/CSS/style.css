@@ -1,0 +1,130 @@
+:root {
+  --primary: #6c2bd9;
+  --primary-dark: #4a1a9e;
+  --accent: #ff7a18;
+  --bg: #f5f3ff;
+  --text: #2d2a3e;
+  --muted: #6b6880;
+  --star: #f5a623;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  margin: 0;
+}
+
+/* menu bar */
+#navbar {
+  background: linear-gradient(90deg, var(--primary-dark), var(--primary), #d6409f);
+  color: white;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+}
+.nav-inner {
+  max-width: 1100px; margin: 0 auto; padding: 14px 16px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.nav-inner h1 { margin: 0; font-size: 22px; }
+nav a, nav span { color: white; margin-left: 8px; text-decoration: none; padding: 6px 12px; border-radius: 20px; }
+nav a:hover { background: rgba(255,255,255,0.2); }
+
+main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+a { color: var(--primary); }
+
+/* hero banner */
+.hero {
+  background: linear-gradient(135deg, #6c2bd9, #d6409f, #ff7a18);
+  color: white; border-radius: 16px; padding: 36px 28px; margin-bottom: 24px;
+}
+.hero h2 { margin: 0 0 8px; font-size: 32px; }
+.hero p { margin: 0; opacity: 0.9; }
+
+/* search ও filter */
+.controls { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.controls input { flex: 1; min-width: 200px; }
+.controls input, .controls select {
+  padding: 12px 14px; font-size: 16px; background: white;
+  border: 2px solid #ddd6fe; border-radius: 10px;
+}
+.controls input:focus, .controls select:focus { outline: none; border-color: var(--primary); }
+
+/* movie card */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+.card {
+  background: white; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12); transition: transform 0.2s, box-shadow 0.2s;
+}
+.card:hover { transform: translateY(-6px); box-shadow: 0 10px 24px rgba(108,43,217,0.25); }
+.poster {
+  position: relative; height: 180px; display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 64px; font-weight: bold;
+}
+.poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card-body { padding: 16px; }
+.card-body h3 { margin: 0 0 6px; font-size: 18px; }
+.card-body h3 a { color: var(--text); text-decoration: none; }
+.card-body h3 a:hover { color: var(--primary); }
+.meta { color: var(--muted); font-size: 14px; margin: 4px 0; }
+.desc { font-size: 14px; color: var(--muted); }
+.chips { margin: 8px 0; }
+.chip {
+  display: inline-block; background: #ede9fe; color: var(--primary);
+  padding: 3px 10px; border-radius: 20px; font-size: 12px; margin: 0 4px 4px 0;
+}
+.badge {
+  display: inline-block; background: var(--star); color: white;
+  padding: 4px 10px; border-radius: 20px; font-weight: bold; font-size: 14px;
+}
+.badge.none { background: #bbb; }
+
+/* form ও box */
+.auth-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.box { background: white; padding: 20px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+.box input, .box textarea, .box select {
+  display: block; width: 100%; padding: 10px; margin-bottom: 12px; font-size: 16px;
+  border: 2px solid #ddd6fe; border-radius: 8px; font-family: inherit;
+}
+.box input:focus, .box textarea:focus, .box select:focus { outline: none; border-color: var(--primary); }
+
+button {
+  background: linear-gradient(90deg, var(--primary), #d6409f); color: white;
+  border: 0; padding: 10px 18px; border-radius: 8px; font-size: 16px; cursor: pointer;
+}
+button:hover { opacity: 0.9; }
+
+.msg { margin-top: 10px; font-weight: bold; }
+.error { color: #c0392b; }
+.success { color: #27ae60; }
+/* ---------- stats বার ---------- */
+.stats { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.stat {
+  flex: 1; min-width: 120px; background: white; border-radius: 12px;
+  padding: 14px; text-align: center; color: var(--muted);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+.stat b { display: block; font-size: 26px; color: var(--primary); }
+
+/* ---------- theme বোতাম ---------- */
+.theme-btn { background: rgba(255,255,255,0.2); padding: 6px 10px; margin-left: 8px; font-size: 16px; }
+
+/* ---------- dark mode ---------- */
+[data-theme="dark"] { --bg: #14121f; --text: #ece9f7; --muted: #a39fbd; }
+[data-theme="dark"] .card,
+[data-theme="dark"] .box,
+[data-theme="dark"] .stat { background: #1f1b33; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+[data-theme="dark"] .controls input,
+[data-theme="dark"] .controls select,
+[data-theme="dark"] .box input,
+[data-theme="dark"] .box textarea,
+[data-theme="dark"] .box select { background: #2a2542; color: var(--text); border-color: #3d3660; }
+[data-theme="dark"] .chip { background: #2f2754; color: #cbb8ff; }
+[data-theme="dark"] .card-body h3 a { color: var(--text); }
+[data-theme="dark"] th { background: #2f2754; color: #cbb8ff; }
+[data-theme="dark"] td,
+[data-theme="dark"] .review { border-bottom-color: #3d3660; }
+[data-theme="dark"] a { color: #b79bff; }
+[data-theme="dark"] nav a { color: white; }
+[data-theme="dark"] .like-btn { background: #2f2754; color: #cbb8ff; }
