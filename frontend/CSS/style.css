@@ -128,3 +128,5 @@ button:hover { opacity: 0.9; }
 [data-theme="dark"] a { color: #b79bff; }
 [data-theme="dark"] nav a { color: white; }
 [data-theme="dark"] .like-btn { background: #2f2754; color: #cbb8ff; }
+.poster { height: auto; aspect-ratio: 2 / 3; }
+.poster img { object-fit: cover; object-position: center; }
